@@ -1,0 +1,173 @@
+<header class="bar">
+  <strong>Espace responsable de service</strong>
+  <span>
+    {{ auth.user()?.prenom }} {{ auth.user()?.nom }}
+    <button type="button" class="btn-bar" (click)="auth.logout()">Se déconnecter</button>
+  </span>
+</header>
+
+<main class="content">
+  @if (message()) {
+    <p class="alerte succes" role="status">{{ message() }}</p>
+  }
+  @if (erreur()) {
+    <p class="alerte erreur" role="alert">{{ erreur() }}</p>
+  }
+
+  @switch (vue()) {
+    @case ('liste') {
+      <div class="entete">
+        <h1>Doléances de mon service</h1>
+        <label class="filtre">
+          Statut
+          <select (change)="changerFiltre($event)">
+            <option value="">Tous</option>
+            @for (s of statuts; track s[0]) {
+              <option [value]="s[0]">{{ s[1] }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      @if (chargement()) {
+        <p>Chargement…</p>
+      } @else if (doleances().length === 0) {
+        <p class="vide">Aucune doléance pour le moment.</p>
+      } @else {
+        <div class="tableau-conteneur">
+          <table>
+            <thead>
+              <tr>
+                <th>N° de suivi</th>
+                <th>Objet</th>
+                <th>Étudiant</th>
+                <th>Catégorie</th>
+                <th>Date</th>
+                <th>Statut</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of doleances(); track d.id) {
+                <tr>
+                  <td>{{ d.numero_suivi }}</td>
+                  <td>{{ d.objet }}</td>
+                  <td>{{ d.etudiant?.prenom }} {{ d.etudiant?.nom }}</td>
+                  <td>{{ d.categorie?.libelle }}</td>
+                  <td>{{ d.date_soumission | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td><span class="badge statut-{{ d.statut }}">{{ libelle(d.statut) }}</span></td>
+                  <td><button type="button" class="lien" (click)="voir(d)">Traiter</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+
+    @case ('detail') {
+      @if (selection(); as d) {
+        <div class="entete">
+          <h1>Doléance {{ d.numero_suivi }}</h1>
+          <button type="button" class="btn secondaire" (click)="retourListe()">← Retour à la liste</button>
+        </div>
+
+        <section class="carte">
+          <p><strong>Étudiant :</strong> {{ d.etudiant?.prenom }} {{ d.etudiant?.nom }}
+            @if (d.etudiant?.matricule) { ({{ d.etudiant?.matricule }}) }
+          </p>
+          <p><strong>Catégorie :</strong> {{ d.categorie?.libelle }}</p>
+          <p><strong>Objet :</strong> {{ d.objet }}</p>
+          <p><strong>Soumise le :</strong> {{ d.date_soumission | date: 'dd/MM/yyyy HH:mm' }}</p>
+          <p><strong>Statut :</strong> <span class="badge statut-{{ d.statut }}">{{ libelle(d.statut) }}</span></p>
+          <p><strong>Description :</strong></p>
+          <p class="texte">{{ d.description }}</p>
+          @if (d.pieces_jointes?.length) {
+            <p><strong>Pièces jointes :</strong></p>
+            <ul>
+              @for (p of d.pieces_jointes; track p.id) {
+                <li>{{ p.nom_fichier }}</li>
+              }
+            </ul>
+          }
+        </section>
+
+        <section class="carte">
+          <h2>Actions</h2>
+          @switch (d.statut) {
+            @case ('soumise') {
+              <button type="button" class="btn" (click)="changerStatut('en_cours')">Prendre en charge</button>
+            }
+            @case ('en_cours') {
+              <div class="boutons">
+                <button type="button" class="btn" (click)="changerStatut('resolue')">Marquer comme résolue</button>
+                <button type="button" class="btn secondaire" (click)="changerStatut('cloturee')">Clôturer</button>
+                <button type="button" class="btn danger" (click)="afficherEscalade.set(!afficherEscalade())">
+                  Escalader au Recteur
+                </button>
+              </div>
+            }
+            @case ('resolue') {
+              <button type="button" class="btn secondaire" (click)="changerStatut('cloturee')">Clôturer</button>
+            }
+            @default {
+              <p class="vide">Cette doléance n'est plus modifiable par votre service.</p>
+            }
+          }
+
+          @if (afficherEscalade() && d.statut === 'en_cours') {
+            <form class="formulaire" [formGroup]="formEscalade" (ngSubmit)="escalader()" novalidate>
+              <label for="motif">Motif de l'escalade</label>
+              <textarea id="motif" rows="3" formControlName="motif"></textarea>
+              @if (formEscalade.controls.motif.touched && formEscalade.controls.motif.invalid) {
+                <span class="champ-erreur">Le motif est obligatoire.</span>
+              }
+              <div class="boutons">
+                <button type="submit" class="btn danger">Confirmer l'escalade</button>
+              </div>
+            </form>
+          }
+        </section>
+
+        <section class="carte">
+          <h2>Suivi du traitement</h2>
+          <ol class="chronologie">
+            @for (h of d.historique; track h.id) {
+              <li>
+                <strong>{{ libelle(h.nouveau_statut) }}</strong>
+                <span> — {{ h.date | date: 'dd/MM/yyyy HH:mm' }}</span>
+              </li>
+            }
+          </ol>
+        </section>
+
+        <section class="carte">
+          <h2>Réponses</h2>
+          @if (d.reponses?.length) {
+            @for (r of d.reponses; track r.id) {
+              <div class="reponse">
+                <p class="meta">{{ r.auteur?.prenom }} {{ r.auteur?.nom }} — {{ r.date | date: 'dd/MM/yyyy HH:mm' }}</p>
+                <p>{{ r.contenu }}</p>
+              </div>
+            }
+          } @else {
+            <p class="vide">Aucune réponse pour le moment.</p>
+          }
+
+          @if (d.statut === 'en_cours' || d.statut === 'resolue') {
+            <form class="formulaire" [formGroup]="formReponse" (ngSubmit)="repondre()" novalidate>
+              <label for="contenu">Répondre à l'étudiant</label>
+              <textarea id="contenu" rows="4" formControlName="contenu"></textarea>
+              @if (formReponse.controls.contenu.touched && formReponse.controls.contenu.invalid) {
+                <span class="champ-erreur">Écrivez votre réponse.</span>
+              }
+              <div class="boutons">
+                <button type="submit" class="btn">Envoyer la réponse</button>
+              </div>
+            </form>
+          }
+        </section>
+      }
+    }
+  }
+</main>

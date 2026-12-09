@@ -1,0 +1,32 @@
+<div class="cloche">
+  @if (ouvert()) {
+    <section class="panneau" aria-label="Notifications">
+      <header>
+        <strong>Notifications</strong>
+        @if (nonLues() > 0) {
+          <button type="button" class="lien" (click)="toutLire()">Tout marquer comme lu</button>
+        }
+      </header>
+
+      @if (notifications().length === 0) {
+        <p class="vide">Aucune notification pour le moment.</p>
+      } @else {
+        <ul>
+          @for (n of notifications(); track n.id) {
+            <li [class.non-lue]="!n.lu" (click)="lire(n)">
+              <span>{{ n.message }}</span>
+              <small>{{ n.date | date: 'dd/MM/yyyy HH:mm' }}</small>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+
+  <button type="button" class="bouton" (click)="basculer()" aria-label="Notifications">
+    🔔
+    @if (nonLues() > 0) {
+      <span class="badge">{{ nonLues() }}</span>
+    }
+  </button>
+</div>

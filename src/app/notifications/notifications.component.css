@@ -1,0 +1,11 @@
+.cloche { position: fixed; right: 1rem; bottom: 1rem; z-index: 1000; display: flex; flex-direction: column; align-items: flex-end; gap: 0.6rem; }
+.bouton { position: relative; width: 52px; height: 52px; border: none; border-radius: 50%; background: #1f3a6e; color: #fff; font-size: 1.4rem; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); }
+.badge { position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: #c0392b; color: #fff; font-size: 0.75rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.panneau { width: min(360px, calc(100vw - 2rem)); max-height: 60vh; overflow-y: auto; background: #fff; border-radius: 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2); }
+.panneau header { display: flex; justify-content: space-between; align-items: center; padding: 0.7rem 1rem; border-bottom: 1px solid #e3e7ef; position: sticky; top: 0; background: #fff; }
+.lien { background: none; border: none; color: #2f6fed; cursor: pointer; font-size: 0.85rem; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.7rem 1rem; border-bottom: 1px solid #eef1f6; font-size: 0.9rem; cursor: pointer; }
+li.non-lue { background: #eaf1ff; font-weight: 600; }
+small { color: #666; font-weight: 400; }
+.vide { padding: 1rem; color: #666; margin: 0; }

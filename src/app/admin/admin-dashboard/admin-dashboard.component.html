@@ -1,0 +1,252 @@
+<header class="bar">
+  <strong>Espace administrateur</strong>
+  <span>
+    {{ auth.user()?.prenom }} {{ auth.user()?.nom }}
+    <button type="button" class="btn-bar" (click)="auth.logout()">Se déconnecter</button>
+  </span>
+</header>
+
+<main class="content">
+  <nav class="onglets">
+    <button type="button" [class.actif]="onglet() === 'utilisateurs'" (click)="choisirOnglet('utilisateurs')">Utilisateurs</button>
+    <button type="button" [class.actif]="onglet() === 'catalogue'" (click)="choisirOnglet('catalogue')">Services et catégories</button>
+    <button type="button" [class.actif]="onglet() === 'doleances'" (click)="choisirOnglet('doleances')">Supervision des doléances</button>
+  </nav>
+
+  @if (message()) {
+    <p class="alerte succes" role="status">{{ message() }}</p>
+  }
+  @if (erreur()) {
+    <p class="alerte erreur" role="alert">{{ erreur() }}</p>
+  }
+
+  @if (onglet() === 'utilisateurs') {
+    <div class="entete">
+      <h1>Gestion des utilisateurs</h1>
+      <button type="button" class="btn" (click)="afficherFormulaire.set(!afficherFormulaire())">+ Nouveau compte</button>
+    </div>
+
+    @if (afficherFormulaire()) {
+      <form class="formulaire" [formGroup]="form" (ngSubmit)="creer()" novalidate>
+        <label for="role">Rôle</label>
+        <select id="role" formControlName="role">
+          @for (r of roles; track r[0]) {
+            <option [value]="r[0]">{{ r[1] }}</option>
+          }
+        </select>
+
+        <label for="nom">Nom</label>
+        <input id="nom" type="text" formControlName="nom" />
+        @if (form.controls.nom.touched && form.controls.nom.invalid) {
+          <span class="champ-erreur">Le nom est obligatoire.</span>
+        }
+
+        <label for="prenom">Prénom</label>
+        <input id="prenom" type="text" formControlName="prenom" />
+        @if (form.controls.prenom.touched && form.controls.prenom.invalid) {
+          <span class="champ-erreur">Le prénom est obligatoire.</span>
+        }
+
+        <label for="email">Adresse e-mail</label>
+        <input id="email" type="email" formControlName="email" />
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <span class="champ-erreur">Saisissez une adresse e-mail valide.</span>
+        }
+
+        <label for="password">Mot de passe (8 caractères minimum)</label>
+        <input id="password" type="password" formControlName="password" />
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <span class="champ-erreur">Le mot de passe doit contenir au moins 8 caractères.</span>
+        }
+
+        @if (form.controls.role.value === 'etudiant') {
+          <label for="matricule">Matricule</label>
+          <input id="matricule" type="text" formControlName="matricule" />
+          <label for="faculte">Faculté</label>
+          <input id="faculte" type="text" formControlName="faculte" />
+        }
+
+        @if (form.controls.role.value === 'responsable_service') {
+          <label for="service">Service</label>
+          <select id="service" formControlName="service_id">
+            <option [ngValue]="0">Choisissez un service</option>
+            @for (s of services(); track s.id) {
+              <option [ngValue]="s.id">{{ s.nom }}</option>
+            }
+          </select>
+        }
+
+        <div class="boutons">
+          <button type="submit" class="btn">Créer le compte</button>
+          <button type="button" class="btn secondaire" (click)="afficherFormulaire.set(false)">Annuler</button>
+        </div>
+      </form>
+    }
+
+    @if (chargement()) {
+      <p>Chargement…</p>
+    } @else {
+      <div class="tableau-conteneur">
+        <table>
+          <thead>
+            <tr>
+              <th>Nom</th>
+              <th>E-mail</th>
+              <th>Rôle</th>
+              <th>Service</th>
+              <th>État</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (u of utilisateurs(); track u.id) {
+              <tr>
+                <td>{{ u.prenom }} {{ u.nom }}</td>
+                <td>{{ u.email }}</td>
+                <td>
+                  @if (edition() === u.id) {
+                    <select (change)="changerRoleEdite($event)">
+                      @for (r of roles; track r[0]) {
+                        <option [value]="r[0]" [selected]="r[0] === roleEdite">{{ r[1] }}</option>
+                      }
+                    </select>
+                  } @else {
+                    {{ libelleRole(u.role) }}
+                  }
+                </td>
+                <td>
+                  @if (edition() === u.id && roleEdite === 'responsable_service') {
+                    <select (change)="changerServiceEdite($event)">
+                      <option value="0">Choisissez un service</option>
+                      @for (s of services(); track s.id) {
+                        <option [value]="s.id" [selected]="s.id === serviceEdite">{{ s.nom }}</option>
+                      }
+                    </select>
+                  } @else {
+                    {{ u.service?.nom }}
+                  }
+                </td>
+                <td>
+                  <span class="badge" [class.statut-resolue]="u.actif" [class.statut-escaladee]="!u.actif">
+                    {{ u.actif ? 'Actif' : 'Désactivé' }}
+                  </span>
+                </td>
+                <td class="actions">
+                  @if (edition() === u.id) {
+                    <button type="button" class="lien" (click)="enregistrerRole(u)">Enregistrer</button>
+                    <button type="button" class="lien" (click)="edition.set(null)">Annuler</button>
+                  } @else {
+                    <button type="button" class="lien" (click)="ouvrirEdition(u)">Changer le rôle</button>
+                    <button type="button" class="lien" [class.danger]="u.actif" (click)="basculer(u)">
+                      {{ u.actif ? 'Désactiver' : 'Activer' }}
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  } @else if (onglet() === 'catalogue') {
+    <h1>Services et catégories</h1>
+
+    <section class="carte">
+      <h2>Services</h2>
+      <ul class="liste-simple">
+        @for (s of services(); track s.id) {
+          <li>
+            <span>{{ s.nom }}</span>
+            <button type="button" class="lien danger" (click)="retirerService(s)">Supprimer</button>
+          </li>
+        }
+      </ul>
+      <form class="formulaire" [formGroup]="formService" (ngSubmit)="ajouterService()" novalidate>
+        <label for="nomService">Nouveau service</label>
+        <input id="nomService" type="text" formControlName="nom" />
+        @if (formService.controls.nom.touched && formService.controls.nom.invalid) {
+          <span class="champ-erreur">Le nom est obligatoire.</span>
+        }
+        <div class="boutons"><button type="submit" class="btn">Ajouter le service</button></div>
+      </form>
+    </section>
+
+    <section class="carte">
+      <h2>Catégories de doléances</h2>
+      <ul class="liste-simple">
+        @for (c of categories(); track c.id) {
+          <li>
+            <span>{{ c.libelle }} <small>({{ c.service?.nom }})</small></span>
+            <button type="button" class="lien danger" (click)="retirerCategorie(c)">Supprimer</button>
+          </li>
+        }
+      </ul>
+      <form class="formulaire" [formGroup]="formCategorie" (ngSubmit)="ajouterCategorie()" novalidate>
+        <label for="libelleCategorie">Nouvelle catégorie</label>
+        <input id="libelleCategorie" type="text" formControlName="libelle" />
+        @if (formCategorie.controls.libelle.touched && formCategorie.controls.libelle.invalid) {
+          <span class="champ-erreur">Le libellé est obligatoire.</span>
+        }
+        <label for="serviceCategorie">Service qui la traite</label>
+        <select id="serviceCategorie" formControlName="service_id">
+          <option [ngValue]="0">Choisissez un service</option>
+          @for (s of services(); track s.id) {
+            <option [ngValue]="s.id">{{ s.nom }}</option>
+          }
+        </select>
+        @if (formCategorie.controls.service_id.touched && formCategorie.controls.service_id.invalid) {
+          <span class="champ-erreur">Choisissez un service.</span>
+        }
+        <div class="boutons"><button type="submit" class="btn">Ajouter la catégorie</button></div>
+      </form>
+    </section>
+  } @else {
+    <div class="entete">
+      <h1>Toutes les doléances</h1>
+      <label class="filtre">
+        Statut
+        <select (change)="changerFiltre($event)">
+          <option value="">Tous</option>
+          @for (s of statuts; track s[0]) {
+            <option [value]="s[0]">{{ s[1] }}</option>
+          }
+        </select>
+      </label>
+    </div>
+
+    @if (chargement()) {
+      <p>Chargement…</p>
+    } @else if (doleances().length === 0) {
+      <p class="vide">Aucune doléance.</p>
+    } @else {
+      <div class="tableau-conteneur">
+        <table>
+          <thead>
+            <tr>
+              <th>N° de suivi</th>
+              <th>Objet</th>
+              <th>Étudiant</th>
+              <th>Catégorie</th>
+              <th>Service</th>
+              <th>Date</th>
+              <th>Statut</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of doleances(); track d.id) {
+              <tr>
+                <td>{{ d.numero_suivi }}</td>
+                <td>{{ d.objet }}</td>
+                <td>{{ d.etudiant?.prenom }} {{ d.etudiant?.nom }}</td>
+                <td>{{ d.categorie?.libelle }}</td>
+                <td>{{ d.categorie?.service?.nom }}</td>
+                <td>{{ d.date_soumission | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td><span class="badge statut-{{ d.statut }}">{{ libelleStatut(d.statut) }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</main>

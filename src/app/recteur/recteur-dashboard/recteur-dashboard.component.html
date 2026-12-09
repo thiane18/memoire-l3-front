@@ -1,0 +1,173 @@
+<header class="bar">
+  <strong>Espace recteur</strong>
+  <span>
+    {{ auth.user()?.prenom }} {{ auth.user()?.nom }}
+    <button type="button" class="btn-bar" (click)="auth.logout()">Se déconnecter</button>
+  </span>
+</header>
+
+<main class="content">
+  @if (message()) {
+    <p class="alerte succes" role="status">{{ message() }}</p>
+  }
+  @if (erreur()) {
+    <p class="alerte erreur" role="alert">{{ erreur() }}</p>
+  }
+
+  @switch (vue()) {
+    @case ('liste') {
+      @if (stats(); as s) {
+        <section class="stats">
+          <div class="stat"><span class="nombre">{{ s.total }}</span><span>doléances au total</span></div>
+          @for (e of parStatut(); track e[0]) {
+            <div class="stat">
+              <span class="nombre">{{ e[1] }}</span><span>{{ libelle(e[0]) }}</span>
+            </div>
+          }
+        </section>
+        <section class="carte">
+          <h2>Doléances par catégorie</h2>
+          <ul class="categories">
+            @for (c of s.par_categorie; track c.id) {
+              <li><span>{{ c.libelle }}</span><strong>{{ c.doleances_count }}</strong></li>
+            }
+          </ul>
+        </section>
+      }
+
+      <div class="entete">
+        <h1>Doléances escaladées</h1>
+        <label class="filtre">
+          Statut
+          <select (change)="changerFiltre($event)">
+            <option value="">Escaladées et transmises</option>
+            <option value="escaladee">Escaladée (à trancher)</option>
+            <option value="transmise">Transmise au Ministère</option>
+          </select>
+        </label>
+      </div>
+
+      @if (chargement()) {
+        <p>Chargement…</p>
+      } @else if (doleances().length === 0) {
+        <p class="vide">Aucune doléance escaladée pour le moment.</p>
+      } @else {
+        <div class="tableau-conteneur">
+          <table>
+            <thead>
+              <tr>
+                <th>N° de suivi</th>
+                <th>Objet</th>
+                <th>Étudiant</th>
+                <th>Service</th>
+                <th>Date</th>
+                <th>Statut</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of doleances(); track d.id) {
+                <tr>
+                  <td>{{ d.numero_suivi }}</td>
+                  <td>{{ d.objet }}</td>
+                  <td>{{ d.etudiant?.prenom }} {{ d.etudiant?.nom }}</td>
+                  <td>{{ d.categorie?.service?.nom }}</td>
+                  <td>{{ d.date_soumission | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td><span class="badge statut-{{ d.statut }}">{{ libelle(d.statut) }}</span></td>
+                  <td><button type="button" class="lien" (click)="voir(d)">Examiner</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+
+    @case ('detail') {
+      @if (selection(); as d) {
+        <div class="entete">
+          <h1>Doléance {{ d.numero_suivi }}</h1>
+          <button type="button" class="btn secondaire" (click)="retourListe()">← Retour à la liste</button>
+        </div>
+
+        <section class="carte">
+          <p><strong>Étudiant :</strong> {{ d.etudiant?.prenom }} {{ d.etudiant?.nom }}
+            @if (d.etudiant?.matricule) { ({{ d.etudiant?.matricule }}) }
+          </p>
+          <p><strong>Catégorie :</strong> {{ d.categorie?.libelle }} ({{ d.categorie?.service?.nom }})</p>
+          <p><strong>Objet :</strong> {{ d.objet }}</p>
+          <p><strong>Statut :</strong> <span class="badge statut-{{ d.statut }}">{{ libelle(d.statut) }}</span></p>
+          <p><strong>Description :</strong></p>
+          <p class="texte">{{ d.description }}</p>
+        </section>
+
+        <section class="carte">
+          <h2>Escalade</h2>
+          @for (e of d.escalades; track e.id) {
+            <div class="reponse">
+              <p class="meta">Escaladée par {{ e.auteur?.prenom }} {{ e.auteur?.nom }} — {{ e.date | date: 'dd/MM/yyyy HH:mm' }}</p>
+              <p>{{ e.motif }}</p>
+            </div>
+          }
+        </section>
+
+        @if (d.statut === 'escaladee') {
+          <section class="carte">
+            <h2>Décision du Recteur</h2>
+            <form class="formulaire" [formGroup]="formDecision" (ngSubmit)="trancher()" novalidate>
+              <label for="contenu">Trancher et répondre à l'étudiant</label>
+              <textarea id="contenu" rows="4" formControlName="contenu"></textarea>
+              @if (formDecision.controls.contenu.touched && formDecision.controls.contenu.invalid) {
+                <span class="champ-erreur">Écrivez votre décision.</span>
+              }
+              <div class="boutons">
+                <button type="submit" class="btn">Trancher la doléance</button>
+              </div>
+            </form>
+
+            <form class="formulaire" [formGroup]="formTransmission" (ngSubmit)="transmettre()" novalidate>
+              <label for="rapport">Ou transmettre au Ministère (rapport)</label>
+              <textarea id="rapport" rows="4" formControlName="rapport"></textarea>
+              @if (formTransmission.controls.rapport.touched && formTransmission.controls.rapport.invalid) {
+                <span class="champ-erreur">Le rapport est obligatoire.</span>
+              }
+              <div class="boutons">
+                <button type="submit" class="btn danger">Transmettre au Ministère</button>
+              </div>
+            </form>
+          </section>
+        } @else if (d.statut === 'transmise' && d.transmission) {
+          <section class="carte">
+            <h2>Transmission au Ministère</h2>
+            <p class="meta">Transmise le {{ d.transmission.date | date: 'dd/MM/yyyy HH:mm' }}</p>
+            <p class="texte">{{ d.transmission.rapport }}</p>
+            <p><strong>Décision :</strong> {{ d.transmission.decision ?? 'En attente de la décision du Ministère.' }}</p>
+          </section>
+        }
+
+        <section class="carte">
+          <h2>Suivi du traitement</h2>
+          <ol class="chronologie">
+            @for (h of d.historique; track h.id) {
+              <li><strong>{{ libelle(h.nouveau_statut) }}</strong><span> — {{ h.date | date: 'dd/MM/yyyy HH:mm' }}</span></li>
+            }
+          </ol>
+        </section>
+
+        <section class="carte">
+          <h2>Réponses</h2>
+          @if (d.reponses?.length) {
+            @for (r of d.reponses; track r.id) {
+              <div class="reponse">
+                <p class="meta">{{ r.auteur?.prenom }} {{ r.auteur?.nom }} — {{ r.date | date: 'dd/MM/yyyy HH:mm' }}</p>
+                <p>{{ r.contenu }}</p>
+              </div>
+            }
+          } @else {
+            <p class="vide">Aucune réponse pour le moment.</p>
+          }
+        </section>
+      }
+    }
+  }
+</main>

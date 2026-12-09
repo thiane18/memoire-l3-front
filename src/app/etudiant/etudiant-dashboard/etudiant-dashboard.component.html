@@ -1,0 +1,169 @@
+<header class="bar">
+  <strong>Espace étudiant</strong>
+  <span>
+    {{ auth.user()?.prenom }} {{ auth.user()?.nom }}
+    <button type="button" class="btn-bar" (click)="auth.logout()">Se déconnecter</button>
+  </span>
+</header>
+
+<main class="content">
+  @if (message()) {
+    <p class="alerte succes" role="status">{{ message() }}</p>
+  }
+  @if (erreur()) {
+    <p class="alerte erreur" role="alert">{{ erreur() }}</p>
+  }
+
+  @switch (vue()) {
+    @case ('liste') {
+      <div class="entete">
+        <h1>Mes doléances</h1>
+        <button type="button" class="btn" (click)="nouvelle()">+ Nouvelle doléance</button>
+      </div>
+
+      @if (chargement()) {
+        <p>Chargement…</p>
+      } @else if (doleances().length === 0) {
+        <p class="vide">Vous n'avez pas encore soumis de doléance.</p>
+      } @else {
+        <div class="tableau-conteneur">
+          <table>
+            <thead>
+              <tr>
+                <th>N° de suivi</th>
+                <th>Objet</th>
+                <th>Catégorie</th>
+                <th>Date</th>
+                <th>Statut</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of doleances(); track d.id) {
+                <tr>
+                  <td>{{ d.numero_suivi }}</td>
+                  <td>{{ d.objet }}</td>
+                  <td>{{ d.categorie?.libelle }}</td>
+                  <td>{{ d.date_soumission | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td><span class="badge statut-{{ d.statut }}">{{ libelle(d.statut) }}</span></td>
+                  <td class="actions">
+                    <button type="button" class="lien" (click)="voir(d)">Voir</button>
+                    @if (peutModifier(d)) {
+                      <button type="button" class="lien" (click)="modifier(d)">Modifier</button>
+                      <button type="button" class="lien danger" (click)="supprimer(d)">Supprimer</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+
+    @case ('formulaire') {
+      <h1>{{ enEdition() ? 'Modifier la doléance' : 'Nouvelle doléance' }}</h1>
+      <form class="formulaire" [formGroup]="form" (ngSubmit)="envoyer()" novalidate>
+        <label for="categorie">Catégorie</label>
+        <select id="categorie" formControlName="categorie_id">
+          <option [ngValue]="0" disabled>
+            Choisissez une catégorie
+          </option>
+
+          @for (c of categories(); track c.id) {
+            <option [ngValue]="c.id">
+              {{ c.libelle }} ({{ c.service?.nom }})
+            </option>
+          }
+        </select>
+        @if (form.controls.categorie_id.touched && form.controls.categorie_id.invalid) {
+          <span class="champ-erreur">Choisissez une catégorie.</span>
+        }
+
+        <label for="objet">Objet</label>
+        <input id="objet" type="text" formControlName="objet" />
+        @if (form.controls.objet.touched && form.controls.objet.invalid) {
+          <span class="champ-erreur">L'objet est obligatoire (255 caractères maximum).</span>
+        }
+
+        <label for="description">Description</label>
+        <textarea id="description" rows="6" formControlName="description"></textarea>
+        @if (form.controls.description.touched && form.controls.description.invalid) {
+          <span class="champ-erreur">La description est obligatoire.</span>
+        }
+
+        @if (!enEdition()) {
+          <label for="fichier">Pièce justificative (facultative, PDF ou image, 5 Mo maximum)</label>
+          <input id="fichier" type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="choisirFichier($event)" />
+        }
+
+        <div class="boutons">
+          <button type="submit" class="btn" [disabled]="chargement()">
+            {{ chargement() ? 'Envoi…' : enEdition() ? 'Enregistrer' : 'Soumettre' }}
+          </button>
+          <button type="button" class="btn secondaire" (click)="retourListe()">Annuler</button>
+        </div>
+      </form>
+    }
+
+    @case ('detail') {
+      @if (selection(); as d) {
+        <div class="entete">
+          <h1>Doléance {{ d.numero_suivi }}</h1>
+          <button type="button" class="btn secondaire" (click)="retourListe()">← Retour à la liste</button>
+        </div>
+
+        <section class="carte">
+          <p><strong>Objet :</strong> {{ d.objet }}</p>
+          <p><strong>Catégorie :</strong> {{ d.categorie?.libelle }} ({{ d.categorie?.service?.nom }})</p>
+          <p><strong>Soumise le :</strong> {{ d.date_soumission | date: 'dd/MM/yyyy HH:mm' }}</p>
+          <p><strong>Statut :</strong> <span class="badge statut-{{ d.statut }}">{{ libelle(d.statut) }}</span></p>
+          <p><strong>Description :</strong></p>
+          <p class="texte">{{ d.description }}</p>
+
+          @if (d.pieces_jointes?.length) {
+            <p><strong>Pièces jointes :</strong></p>
+            <ul>
+              @for (p of d.pieces_jointes; track p.id) {
+                <li>{{ p.nom_fichier }}</li>
+              }
+            </ul>
+          }
+        </section>
+
+        <section class="carte">
+          <h2>Suivi du traitement</h2>
+          <ol class="chronologie">
+            @for (h of d.historique; track h.id) {
+              <li>
+                <strong>{{ libelle($any(h.nouveau_statut)) }}</strong>
+                <span> — {{ h.date | date: 'dd/MM/yyyy HH:mm' }}</span>
+              </li>
+            }
+          </ol>
+        </section>
+
+        <section class="carte">
+          <h2>Réponses</h2>
+          @if (d.reponses?.length) {
+            @for (r of d.reponses; track r.id) {
+              <div class="reponse">
+                <p class="meta">{{ r.auteur?.prenom }} {{ r.auteur?.nom }} — {{ r.date | date: 'dd/MM/yyyy HH:mm' }}</p>
+                <p>{{ r.contenu }}</p>
+              </div>
+            }
+          } @else {
+            <p class="vide">Aucune réponse pour le moment.</p>
+          }
+        </section>
+
+        @if (peutModifier(d)) {
+          <div class="boutons">
+            <button type="button" class="btn" (click)="modifier(d)">Modifier</button>
+            <button type="button" class="btn danger" (click)="supprimer(d)">Supprimer</button>
+          </div>
+        }
+      }
+    }
+  }
+</main>

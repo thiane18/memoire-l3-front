@@ -1,0 +1,127 @@
+<header class="bar">
+  <strong>Espace ministère</strong>
+  <span>
+    {{ auth.user()?.prenom }} {{ auth.user()?.nom }}
+    <button type="button" class="btn-bar" (click)="auth.logout()">Se déconnecter</button>
+  </span>
+</header>
+
+<main class="content">
+  @if (message()) {
+    <p class="alerte succes" role="status">{{ message() }}</p>
+  }
+  @if (erreur()) {
+    <p class="alerte erreur" role="alert">{{ erreur() }}</p>
+  }
+
+  @switch (vue()) {
+    @case ('liste') {
+      <h1>Doléances transmises</h1>
+
+      @if (chargement()) {
+        <p>Chargement…</p>
+      } @else if (transmissions().length === 0) {
+        <p class="vide">Aucune doléance ne vous a été transmise pour le moment.</p>
+      } @else {
+        <div class="tableau-conteneur">
+          <table>
+            <thead>
+              <tr>
+                <th>N° de suivi</th>
+                <th>Objet</th>
+                <th>Étudiant</th>
+                <th>Service</th>
+                <th>Transmise le</th>
+                <th>Décision</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (t of transmissions(); track t.id) {
+                <tr>
+                  <td>{{ t.doleance?.numero_suivi }}</td>
+                  <td>{{ t.doleance?.objet }}</td>
+                  <td>{{ t.doleance?.etudiant?.prenom }} {{ t.doleance?.etudiant?.nom }}</td>
+                  <td>{{ t.doleance?.categorie?.service?.nom }}</td>
+                  <td>{{ t.date | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td>
+                    <span class="badge" [class.statut-escaladee]="!t.decision" [class.statut-resolue]="t.decision">
+                      {{ t.decision ? 'Décidée' : 'En attente' }}
+                    </span>
+                  </td>
+                  <td><button type="button" class="lien" (click)="voir(t)">Examiner</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+
+    @case ('detail') {
+      @if (selection(); as t) {
+        <div class="entete">
+          <h1>Doléance {{ t.doleance?.numero_suivi }}</h1>
+          <button type="button" class="btn secondaire" (click)="retourListe()">← Retour à la liste</button>
+        </div>
+
+        <section class="carte">
+          <p><strong>Étudiant :</strong> {{ t.doleance?.etudiant?.prenom }} {{ t.doleance?.etudiant?.nom }}</p>
+          <p><strong>Catégorie :</strong> {{ t.doleance?.categorie?.libelle }} ({{ t.doleance?.categorie?.service?.nom }})</p>
+          <p><strong>Objet :</strong> {{ t.doleance?.objet }}</p>
+          <p><strong>Description :</strong></p>
+          <p class="texte">{{ t.doleance?.description }}</p>
+        </section>
+
+        <section class="carte">
+          <h2>Rapport du Recteur</h2>
+          <p class="meta">Transmis le {{ t.date | date: 'dd/MM/yyyy HH:mm' }} par {{ t.recteur?.prenom }} {{ t.recteur?.nom }}</p>
+          <p class="texte">{{ t.rapport }}</p>
+        </section>
+
+        <section class="carte">
+          <h2>Décision du Ministère</h2>
+          @if (t.decision) {
+            <p class="texte">{{ t.decision }}</p>
+          } @else {
+            <form class="formulaire" [formGroup]="formDecision" (ngSubmit)="decider()" novalidate>
+              <label for="decision">Notifier la décision finale</label>
+              <textarea id="decision" rows="4" formControlName="decision"></textarea>
+              @if (formDecision.controls.decision.touched && formDecision.controls.decision.invalid) {
+                <span class="champ-erreur">La décision est obligatoire.</span>
+              }
+              <div class="boutons">
+                <button type="submit" class="btn">Notifier la décision</button>
+              </div>
+            </form>
+          }
+        </section>
+
+        <section class="carte">
+          <h2>Suivi du traitement</h2>
+          <ol class="chronologie">
+            @for (h of t.doleance?.historique; track h.id) {
+              <li><strong>{{ libelle(h.nouveau_statut) }}</strong><span> — {{ h.date | date: 'dd/MM/yyyy HH:mm' }}</span></li>
+            }
+          </ol>
+        </section>
+
+        <section class="carte">
+          <h2>Escalades et réponses</h2>
+          @for (e of t.doleance?.escalades; track e.id) {
+            <div class="reponse">
+              <p class="meta">Escalade — {{ e.date | date: 'dd/MM/yyyy HH:mm' }}</p>
+              <p>{{ e.motif }}</p>
+            </div>
+          }
+          @for (r of t.doleance?.reponses; track r.id) {
+            <div class="reponse">
+              <p class="meta">{{ r.auteur?.prenom }} {{ r.auteur?.nom }} — {{ r.date | date: 'dd/MM/yyyy HH:mm' }}</p>
+              <p>{{ r.contenu }}</p>
+            </div>
+          }
+        </section>
+      }
+    }
+  }
+</main>
